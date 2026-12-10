@@ -54,8 +54,6 @@ Dispatch order: `priority:P0` down to `priority:P9`, filtered by scope.
 |---|---|
 | `TASK_BOARD_PAT` | gh CLI on the task board and target repos |
 | `NVIDIA_API_KEY` | NVIDIA provider models |
-| `DLAB_API_KEY` | DLAB provider models |
-| `DLAB_FREE_API_KEY` | DLAB free-tier models |
 
 Secrets are passed only via workflow env; logs and issue comments must never
 contain secret values or prompt contents. Rotate in the GitHub UI; update the

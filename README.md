@@ -20,17 +20,14 @@ Private repos get 2000 Actions minutes/month; public repos get unlimited. The ru
 
 Runner cannot reach the VPS-40 gateway (Tailscale-only) so it uses free DIRECT providers committed in `.github/runner-config.json`. Temporary providers may be listed in `provider-manifest.json`; the manifest is optional and empty by default. Entries marked non-free, expired, or missing their named GitHub Secret are ignored. Never add credentials to the manifest.
 
-- `dlab` — GPT-5.6 Sol (`DLAB_API_KEY`, model `gpt-5-6-sol`, primary while temporary credit lasts)
-- `dlab-free` — Space Bunny and Nemotron 3 Ultra (`DLAB_FREE_API_KEY`, free-only key)
-- `nvidia` — GLM-5.3 (free, shared rate limits)
+- `nvidia` — MiniMax M3.1 Flash (`minimaxai/minimax-m3.1-flash`, primary), Nemotron 3 Ultra (`nvidia/nemotron-3-ultra-550b-a55b`, fallback), DeepSeek V4.1 Flash (`deepseek-ai/deepseek-v4.1-flash`). GLM-5.3 is disabled (NIM HTTP 410 EOL) and all DLab lanes are disabled (keys expired/disabled after CI overuse). Chain truth lives in `config/providers.json`.
 
 API keys live as GitHub Secrets in THIS repo:
 
-- `DLAB_API_KEY` — temporary DLab Proxy key; omit or delete after its 24-hour credit expires
-- `DLAB_FREE_API_KEY` — separate DLab free-only key; only free models are configured
+- `NVIDIA_API_KEY` — NVIDIA NIM key for the models above
 - `TASK_BOARD_PAT` — fine-grained PAT with `repo` scope on `ons96/task-board` (used by `gh` CLI for claim/push). The default `GITHUB_TOKEN` cannot act on other repos.
 
-Workers try DLab GPT-5.6 Sol, then NVIDIA GLM-5.3, followed by DLab free-key Space Bunny and Nemotron 3 Ultra. A nonzero `opencode run` exit moves to the next model; missing or expired DLab keys fail closed. After a successful run, the verification gate checks for a work product before the workflow opens a draft PR. DLab free-key models were trap-tested successfully; `atria-dawn-preview` was omitted because it returned 429 during testing. SiliconFlow GLM-5.3 was tested but is paid ($1.40/M input, $4.40/M output), so it is not configured.
+Workers try the enabled NVIDIA chain from `config/providers.json` in order (MiniMax M3.1 Flash first, then Nemotron 3 Ultra, then DeepSeek V4.1 Flash). A nonzero `opencode run` exit moves to the next model. After a successful run, the verification gate checks for a work product before the workflow opens a draft PR. SiliconFlow GLM-5.3 was tested but is paid, so it is not configured.
 
 Workers use the stable configured chain above. Valid temporary providers are appended only when their manifest entry is free, unexpired, and its credential secret exists. Failures move to the next provider; no temporary provider is required for the stable chain to run.
 
