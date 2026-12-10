@@ -10,7 +10,7 @@ Private repos get 2000 Actions minutes/month; public repos get unlimited. The ru
 
 ## How it works
 
-1. Cron schedule `*/30 * * * *` fires `claim-and-dispatch`.
+1. Manual `workflow_dispatch` fires `claim-and-dispatch` on demand (no cron schedule, to avoid unattended token burn).
 2. The short dispatcher claims at most one issue with `claim-task.sh` and starts a `task-worker` run for it.
 3. Workers share a single global concurrency group, so exactly one worker runs at a time; the rest queue.
 4. Each worker clones the target repo on `work/$ISSUE_NUM`, runs opencode, pushes the branch, and opens a draft PR.

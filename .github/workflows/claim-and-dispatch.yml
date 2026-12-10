@@ -1,8 +1,7 @@
 name: Claim and Dispatch Tasks
 
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # On-demand only (2026-12-10): no schedule trigger, to avoid unattended token burn and provider ban risk.
   workflow_dispatch:
     inputs:
       scope_filter:

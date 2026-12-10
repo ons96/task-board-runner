@@ -20,7 +20,7 @@ agent on them, and verifies the work product before anything is marked done.
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `claim-and-dispatch.yml` | cron `*/30` + `workflow_dispatch` | sweeps stale locks, claims top-priority task, dispatches `task-worker.yml` |
+| `claim-and-dispatch.yml` | `workflow_dispatch` (manual, on demand) | sweeps stale locks, claims top-priority task, dispatches `task-worker.yml` |
 | `task-worker.yml` | `workflow_dispatch` (issue_number, project, lock_label) | runs the agent on one claimed issue |
 | `self-test.yml` | push/PR touching `scripts/**` or `.github/workflows/**` | unit-tests every script's `--self-test` |
 
