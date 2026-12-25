@@ -1,7 +1,12 @@
 name: Claim and Dispatch Tasks
 
 on:
-  # On-demand only (2026-12-10): no schedule trigger, to avoid unattended token burn and provider ban risk.
+  # Bounded schedule (2026-12-25): 4 dispatches/day, every 6h. One worker runs at
+  # a time (concurrency group), the dispatcher exits when the claimable queue is
+  # empty, and provider rotation keeps one free key from absorbing every run.
+  # On-demand dispatch is still available.
+  schedule:
+    - cron: '0 */6 * * *'
   workflow_dispatch:
     inputs:
       scope_filter:
@@ -9,7 +14,7 @@ on:
         required: false
         default: cross-device,github-actions
       max_tasks:
-        description: Maximum tasks to dispatch this run
+        description: Maximum tasks to dispatch this run (scheduled runs use 1)
         required: false
         default: '1'
 

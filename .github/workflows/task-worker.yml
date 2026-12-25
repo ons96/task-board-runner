@@ -31,7 +31,7 @@ concurrency:
 jobs:
   worker:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout runner config
         uses: actions/checkout@v4
@@ -42,6 +42,7 @@ jobs:
         id: cfg
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          KIOSAPI_API_KEY: ${{ secrets.KIOSAPI_API_KEY }}
           DLAB_API_KEY: ${{ secrets.DLAB_API_KEY }}
           DLAB_FREE_API_KEY: ${{ secrets.DLAB_FREE_API_KEY }}
           GH_TOKEN: ${{ secrets.TASK_BOARD_PAT }}
@@ -77,6 +78,7 @@ jobs:
       - name: Validate runner config
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          KIOSAPI_API_KEY: ${{ secrets.KIOSAPI_API_KEY }}
           DLAB_API_KEY: ${{ secrets.DLAB_API_KEY }}
           DLAB_FREE_API_KEY: ${{ secrets.DLAB_FREE_API_KEY }}
         run: |
@@ -155,6 +157,7 @@ jobs:
         timeout-minutes: 40
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          KIOSAPI_API_KEY: ${{ secrets.KIOSAPI_API_KEY }}
           DLAB_API_KEY: ${{ secrets.DLAB_API_KEY }}
           DLAB_FREE_API_KEY: ${{ secrets.DLAB_FREE_API_KEY }}
           OPENCODE_CONFIG_CONTENT: ${{ steps.cfg.outputs.content }}
