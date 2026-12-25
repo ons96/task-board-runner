@@ -9,7 +9,7 @@
     "score_snapshot": "2026-10-29",
     "note": "Scores are percentiles within each benchmark, weighted toward current agentic leaderboards (BenchLM agentic 0.30, SWE-rebench 0.20, AA Intelligence 0.15, SWE-bench Verified 0.10). A model needs >=2 components and at least one agentic evaluation to receive a score at all; avg_agentic_coding_score_arena_only never satisfies this floor."
   },
-  "max_attempts_per_run": 2,
+  "max_attempts_per_run": 3,
   "attempt_timeout_seconds": 900,
   "providers": [
     {
@@ -105,6 +105,20 @@
       "sensitive": false,
       "enabled": true,
       "note": "Approved by the owner 2026-10-29. Free NIM endpoint (same NVIDIA key as GLM-5.3). Score 70.5 (1017 build, 5 benchmarks), close to GLM-5.3; rotates with it so one model does not absorb every run. 2026-10-31: NIM endpoint hangs (40s+ no response); kept enabled but ordered after the pinned models."
+    },
+    {
+      "id": "kiosapi-deepseek-v4-1-flash",
+      "model": "kiosapi/deepseek-v4.1-flash-free",
+      "tier": "approved",
+      "scored_model_id": "deepseek-v4-1-flash",
+      "score": 74.37,
+      "benchmarks": {
+        "coverage": 2
+      },
+      "weight": 1,
+      "sensitive": false,
+      "enabled": true,
+      "note": "Free Kios lane, added 2026-12-25. Live FREE_OK in scripts/sweep-results/sweep-20261225T204154Z.json; KIOSAPI_API_KEY is already a repo secret. Weight 1 so the per-run shuffle rotates it with the NVIDIA entries instead of always leading. Scored through deepseek-v4-1-flash on the daily leaderboard."
     },
     {
       "id": "dlab-sol",

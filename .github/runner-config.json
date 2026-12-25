@@ -53,6 +53,25 @@
         }
       }
     },
+    "kiosapi": {
+      "name": "Kios",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "apiKey": "{env:KIOSAPI_API_KEY}",
+        "baseURL": "https://kiosapi.com/v1"
+      },
+      "models": {
+        "deepseek-v4.1-flash-free": {
+          "name": "DeepSeek V4.1 Flash free (Kios)"
+        },
+        "deepseek-v4.1-flash-1214-free": {
+          "name": "DeepSeek V4.1 Flash 1214 free (Kios)"
+        },
+        "minimax-m3.1-flash-free": {
+          "name": "MiniMax M3.1 Flash free (Kios)"
+        }
+      }
+    },
     "dlab": {
       "options": {
         "apiKey": "{env:DLAB_API_KEY}",

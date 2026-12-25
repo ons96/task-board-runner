@@ -46,6 +46,7 @@ MAX_RESERVED_TOKENS=100000
 free_provider_url() {
   case "$1" in
     nvidia) echo "https://integrate.api.nvidia.com/v1" ;;
+    kiosapi) echo "https://kiosapi.com/v1" ;;
     dlab) echo "https://api.dlabkeys.com/v1" ;;
     dlab-free) echo "https://api.dlabkeys.com/v1" ;;
     *) echo "" ;;
