@@ -38,7 +38,11 @@ jobs:
           bash -n scripts/lock-lease.sh
           bash -n scripts/claim-task.sh
           bash -n scripts/merge-policy.sh
+          bash -n scripts/validate-runner-config.sh
           echo "shell syntax OK"
+
+      - name: Runner config validation
+        run: bash scripts/validate-runner-config.sh .github/runner-config.json
 
       - name: Claim-task preflight
         run: bash scripts/claim-task.sh --self-test
