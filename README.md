@@ -27,6 +27,7 @@ API keys live as GitHub Secrets in THIS repo:
 
 - `NVIDIA_API_KEY` — NVIDIA NIM key for the models above
 - `KIOSAPI_API_KEY` — Kios free key for `kiosapi/deepseek-v4.1-flash-free`
+- `DLAB_API_KEY`, `DLAB_FREE_API_KEY` — retired DLab lanes in `runner-config.json`; passed to the workflow so their `{env:...}` entries still resolve during config validation
 - `TASK_BOARD_PAT` — fine-grained PAT with `repo` scope on `ons96/task-board` (used by `gh` CLI for claim/push). The default `GITHUB_TOKEN` cannot act on other repos.
 
 Workers try up to 3 providers per run from `config/providers.json` (MiniMax M3.1 Flash, then Nemotron 3 Ultra, then whichever of Kios DeepSeek V4.1 Flash or NIM DeepSeek V4.1 Flash the per-run rotation picks). A nonzero `opencode run` exit moves to the next model. Each attempt is capped at 900s; the worker job timeout is 60 minutes. After a successful run, the verification gate checks for a work product before the workflow opens a draft PR. SiliconFlow GLM-5.3 was tested but is paid, so it is not configured.
