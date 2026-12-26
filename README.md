@@ -55,7 +55,7 @@ Only issues with `tag:cross-device` OR `tag:github-actions` are claimable. `devi
 
 ## Manual run
 
-GitHub → Actions tab → `Claim and Run Task` → `Run workflow` → optional `scope_filter` input (`cross-device,github-actions` default).
+GitHub → Actions tab → `Claim and Dispatch Tasks` → `Run workflow` → optional `scope_filter` (`cross-device,github-actions` default) and `max_tasks` (default `1`) inputs. The same workflow also runs on the 6-hour schedule.
 
 ## Costs
 
