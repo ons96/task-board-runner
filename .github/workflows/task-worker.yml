@@ -311,13 +311,35 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.TASK_BOARD_PAT }}
           TASK_TITLE: ${{ steps.task.outputs.title }}
+          BASE_REF: ${{ inputs.base_ref }}
         run: |
           git push "https://x-access-token:${GH_TOKEN}@github.com/ons96/${{ inputs.project }}.git" \
             "work/${{ inputs.issue_number }}"
+          # Use the requested base or the target repo's default branch.
+          # Hardcoding 'main' fails on repos whose default branch is 'master'
+          # (run 51862469790: work pushed, PR create failed, issue still closed done).
+          BASE_BRANCH="$BASE_REF"
+          if [ -z "$BASE_BRANCH" ]; then
+            BASE_BRANCH=$(gh repo view "ons96/${{ inputs.project }}" \
+              --json defaultBranchRef --jq '.defaultBranchRef.name')
+          fi
           PR_URL=$(gh pr create --repo "ons96/${{ inputs.project }}" \
             --title "[#${{ inputs.issue_number }}] Agent work: ${TASK_TITLE}" \
             --body "Automated implementation by task-board-runner (run ${{ github.run_id }})." \
-            --base main --head "work/${{ inputs.issue_number }}" --draft 2>&1) || true
+            --base "$BASE_BRANCH" --head "work/${{ inputs.issue_number }}" --draft 2>&1) || true
+          if ! printf '%s' "$PR_URL" | grep -qE '^https://github\.com/'; then
+            # A retry on a branch that already has a PR reuses it instead of failing.
+            EXISTING_URL=$(gh pr view "work/${{ inputs.issue_number }}" \
+              --repo "ons96/${{ inputs.project }}" --json url --jq .url 2>/dev/null || true)
+            if [ -n "$EXISTING_URL" ]; then
+              PR_URL="$EXISTING_URL"
+            else
+              # Fail the job so the issue is not marked done without a PR and
+              # the Release step re-queues it.
+              echo "ERROR: PR creation failed: $PR_URL" >&2
+              exit 1
+            fi
+          fi
           echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
 
       - name: Mark task done
