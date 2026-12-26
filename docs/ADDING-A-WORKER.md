@@ -20,8 +20,8 @@ agent on them, and verifies the work product before anything is marked done.
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `claim-and-dispatch.yml` | `workflow_dispatch` (manual, on demand) | sweeps stale locks, claims top-priority task, dispatches `task-worker.yml` |
-| `task-worker.yml` | `workflow_dispatch` (issue_number, project, lock_label) | runs the agent on one claimed issue |
+| `claim-and-dispatch.yml` | `schedule` (every 6h) and `workflow_dispatch` (manual, on demand) | sweeps stale locks, claims top-priority task, dispatches `task-worker.yml` |
+| `task-worker.yml` | `workflow_dispatch` (issue_number, project, lock_label, optional base_ref) | runs the agent on one claimed issue |
 | `self-test.yml` | push/PR touching `scripts/**` or `.github/workflows/**` | unit-tests every script's `--self-test` |
 
 Dispatch order: `priority:P0` down to `priority:P9`, filtered by scope.
@@ -54,6 +54,8 @@ Dispatch order: `priority:P0` down to `priority:P9`, filtered by scope.
 |---|---|
 | `TASK_BOARD_PAT` | gh CLI on the task board and target repos |
 | `NVIDIA_API_KEY` | NVIDIA provider models |
+| `KIOSAPI_API_KEY` | Kios provider models (`kiosapi/deepseek-v4.1-flash-free`) |
+| `DLAB_API_KEY`, `DLAB_FREE_API_KEY` | Disabled DLab lanes; still passed to config validation and provider config |
 
 Secrets are passed only via workflow env; logs and issue comments must never
 contain secret values or prompt contents. Rotate in the GitHub UI; update the
@@ -64,10 +66,13 @@ provider manifest `credential_env` names to match.
 - `provider-manifest.json` + `.github/runner-config.json` define eligible
   providers/models. The loader skips expired, non-free, or uncredentialed
   entries (`scripts/provider-manifest.py`).
-- The static fallback chain lives in `task-worker.yml` (`PROVIDERS`); runtime
-  failures step through it with bounded backoff
+- The approved provider chain lives in `config/providers.json`; each run
+  selects up to `max_attempts_per_run` (3) eligible providers with
+  `scripts/rotate-providers.py`, using the live leaderboard CSV when available.
+  Runtime failures step to the next provider with bounded backoff
   (`scripts/provider-failure.sh --backoff`). Validate before shipping:
-  `python3 scripts/provider-manifest.py --self-test`.
+  `python3 scripts/provider-manifest.py --self-test` and
+  `bash scripts/validate-runner-config.sh .github/runner-config.json`.
 
 ## Verification gate and failure handling
 
@@ -90,7 +95,11 @@ Run from a clean checkout before enabling a new worker:
 ```bash
 bash -n scripts/claim-task.sh scripts/verify-work.sh scripts/retry-budget.sh
 bash -n scripts/failure-taxonomy.sh scripts/lock-lease.sh
+bash -n scripts/validate-runner-config.sh
 python3 -m py_compile scripts/provider-manifest.py
+bash scripts/validate-runner-config.sh .github/runner-config.json
+bash scripts/claim-task.sh --self-test
+bash scripts/merge-policy.sh --self-test
 python3 scripts/provider-manifest.py --self-test
 bash scripts/provider-failure.sh --self-test
 bash scripts/verify-work.sh --self-test
