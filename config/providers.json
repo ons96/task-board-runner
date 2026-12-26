@@ -1,6 +1,6 @@
 {
   "$schema_version": 3,
-  "comment": "Free-LLM provider rotation for the task worker. Two gates, both fail-closed. (1) Human approval: a provider may only run agentic work when tier is 'approved'. (2) Numeric floor: min_agentic_coding_score is MiniMax-M3's measured 47.4, the owner's stated quality bar. Providers marked 'utility' are fine for short non-agentic jobs (titles, summaries) and are never selected for issue implementation.",
+  "comment": "Free-LLM provider rotation for the task worker. Two gates, both fail-closed. (1) Human approval: a provider may only run agentic work when tier is 'approved'. (2) Numeric floor: min_agentic_coding_score is the numeric floor (49.6), the owner's stated quality bar. Providers marked 'utility' are fine for short non-agentic jobs (titles, summaries) and are never selected for issue implementation.",
   "quality_policy": {
     "require_tier": "approved",
     "min_agentic_coding_score": 49.6,
