@@ -76,6 +76,26 @@ if [[ "${1:-}" == "--self-test" ]]; then
   [ -z "$HITS" ] || { echo "FAIL: in-repo path falsely flagged: $HITS" >&2; exit 1; }
   HITS=$(host_path_refs "/home/osees/CodingProjects/vps/idle_guard.py")
   [ -n "$HITS" ] || { echo "FAIL: absolute host path not detected" >&2; exit 1; }
+  # Race loss must drop our own lock label instead of leaving it stale on the
+  # issue next to the winner's lock.
+  cat > "$tmp/issue.json" <<'JSON'
+[{"number":42,"title":"t","labels":[{"name":"status:new"},{"name":"priority:P9"},{"name":"project:exists"},{"name":"tag:cross-device"}],"body":"fix it"}]
+JSON
+  cat > "$tmp/bin/gh" <<GHSTUB
+#!/usr/bin/env bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$1 \$2" in
+  "repo view") [[ "\$3" == "ons96/exists" ]] && exit 0; exit 1 ;;
+  "issue list") case "\$*" in *priority:P9*) cat "$tmp/issue.json" ;; *) echo "[]" ;; esac; exit 0 ;;
+  "issue view") echo "locked-by:other-worker"; exit 0 ;;
+  *) exit 0 ;;
+esac
+GHSTUB
+  printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/sleep"
+  chmod +x "$tmp/bin/gh" "$tmp/bin/sleep"
+  PATH="$tmp/bin:$PATH" bash "$0" --worker test-worker >/dev/null 2>&1 || true
+  grep -q -- "issue edit 42 -R ons96/task-board --remove-label locked-by:test-worker" "$tmp/gh.log" \
+    || { echo "FAIL: race loser left its lock label on the issue" >&2; exit 1; }
   echo "claim-task self-test OK"
   exit 0
 fi
@@ -142,6 +162,10 @@ for prio_label in "${PRIORITY_ORDER[@]}"; do
       --json labels --jq '.labels[] | select(.name | startswith("locked-by:")) | .name' 2>/dev/null || echo "")
 
     if [[ "$CURRENT_LOCK" != "$LOCK_LABEL" ]]; then
+      # Lost the race: remove our own lock label so it does not stay stale on
+      # the issue next to the winner's lock.
+      gh issue edit "$ISSUE_NUM" -R "$TASK_BOARD_REPO" \
+        --remove-label "$LOCK_LABEL" >/dev/null 2>&1 || true
       echo "Issue #$ISSUE_NUM already claimed by $CURRENT_LOCK, skipping" >&2
       continue
     fi
