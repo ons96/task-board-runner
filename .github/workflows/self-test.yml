@@ -36,6 +36,7 @@ jobs:
           bash -n scripts/retry-budget.sh
           bash -n scripts/failure-taxonomy.sh
           bash -n scripts/lock-lease.sh
+          bash -n scripts/mark-pr-opened.sh
           bash -n scripts/claim-task.sh
           bash -n scripts/merge-policy.sh
           bash -n scripts/validate-runner-config.sh
@@ -64,6 +65,9 @@ jobs:
 
       - name: Lock leases
         run: bash scripts/lock-lease.sh --self-test
+
+      - name: PR-opened handoff does not close task
+        run: bash scripts/mark-pr-opened.sh --self-test
 
       - name: Merge policy
         run: bash scripts/merge-policy.sh --self-test

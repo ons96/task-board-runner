@@ -14,7 +14,8 @@ Private repos get 2000 Actions minutes/month; public repos get unlimited. The ru
 2. The short dispatcher claims at most one issue with `claim-task.sh` and starts a `task-worker` run for it.
 3. Workers share a single global concurrency group, so exactly one worker runs at a time; the rest queue.
 4. Each worker clones the target repo on `work/$ISSUE_NUM`, runs opencode, pushes the branch, and opens a draft PR.
-5. Issue locks survive dispatcher exit; workers release them on success, failure, or no-change paths.
+5. After the verification gate passes, the worker moves the task to `status:needs-user` and leaves it open for review; merging the PR (which carries a closing reference) closes the task. A draft PR open is never recorded as done.
+6. Issue locks survive dispatcher exit; workers release them on success, failure, or no-change paths.
 
 ## LLM providers used
 

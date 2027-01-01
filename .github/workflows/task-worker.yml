@@ -325,7 +325,7 @@ jobs:
           fi
           PR_URL=$(gh pr create --repo "ons96/${{ inputs.project }}" \
             --title "[#${{ inputs.issue_number }}] Agent work: ${TASK_TITLE}" \
-            --body "Automated implementation by task-board-runner (run ${{ github.run_id }})." \
+            --body "Automated implementation by task-board-runner (run ${{ github.run_id }}).\n\nCloses ons96/task-board#${{ inputs.issue_number }}" \
             --base "$BASE_BRANCH" --head "work/${{ inputs.issue_number }}" --draft 2>&1) || true
           if ! printf '%s' "$PR_URL" | grep -qE '^https://github\.com/'; then
             # A retry on a branch that already has a PR reuses it instead of failing.
@@ -342,28 +342,22 @@ jobs:
           fi
           echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
 
-      - name: Mark task done
+      - name: Mark task awaiting review
         if: steps.verify.outputs.verify_result == 'pass'
         env:
           GH_TOKEN: ${{ secrets.TASK_BOARD_PAT }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           LOCK_LABEL: ${{ inputs.lock_label }}
+          PR_URL: ${{ steps.pr.outputs.pr_url }}
         run: |
-          gh issue edit "$ISSUE_NUMBER" -R ons96/task-board \
-            --remove-label status:in_progress --add-label status:done \
-            --remove-label "$LOCK_LABEL" || true
-          # Release the lock lease (#937); idempotent on cancel/failure paths.
-          for OLD_LEASE in $(gh issue view "$ISSUE_NUMBER" -R ons96/task-board --json labels --jq '.labels[].name | select(startswith("lease:"))' 2>/dev/null || true); do
-            gh issue edit "$ISSUE_NUMBER" -R ons96/task-board --remove-label "$OLD_LEASE" >/dev/null 2>&1 || true
-          done
-          for OLD in $(gh issue view "$ISSUE_NUMBER" -R ons96/task-board --json labels --jq '.labels[].name | select(startswith("attempts:") or startswith("runner-fail:") or . == "retry-exhausted")' 2>/dev/null || true); do
-            gh issue edit "$ISSUE_NUMBER" -R ons96/task-board --remove-label "$OLD" >/dev/null 2>&1 || true
-          done
-          if [ -n "${{ steps.pr.outputs.pr_url }}" ]; then
-            gh issue comment "$ISSUE_NUMBER" -R ons96/task-board \
-              --body "Opened PR: ${{ steps.pr.outputs.pr_url }}" || true
-          fi
-          gh issue close "$ISSUE_NUMBER" -R ons96/task-board || true
+          # Opening a draft PR is not completion. Keep the issue open in
+          # status:needs-user until a person merges it; closing happens from
+          # the PR's closing reference on merge, not here.
+          bash runner/scripts/mark-pr-opened.sh \
+            --issue "$ISSUE_NUMBER" \
+            --lock "$LOCK_LABEL" \
+            --pr "$PR_URL" \
+            --repo ons96/task-board
 
       - name: Salvage partial work
         if: failure() && hashFiles('workspace/.git') != ''
