@@ -18,6 +18,19 @@ TASK_BOARD_REPO="${TASK_BOARD_REPO:-ons96/task-board}"
 WORKER_ID=""
 HEARTBEAT_INTERVAL="${HEARTBEAT_INTERVAL:-300}"
 TASK_ALLOWED_SCOPES="${TASK_ALLOWED_SCOPES:-cross-device}"
+# Machine scopes: tag:device-<slug> may only be claimed by the machine whose
+# hostname slug (or a TASK_DEVICE_IDS entry) matches <slug>. A GitHub runner
+# will not match a real laptop's slug, so pinned work stays off it.
+TASK_DEVICE_IDS="${TASK_DEVICE_IDS:-}"
+
+device_slug() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+}
+
+if [[ -z "$TASK_DEVICE_IDS" ]]; then
+  TASK_DEVICE_IDS="$(device_slug "${HOSTNAME:-$(hostname 2>/dev/null || echo local)}")"
+fi
 
 # A project label must name a repo that exists. Without this preflight the
 # claim is spent, the worker dies at "Checkout target repo" with
@@ -44,8 +57,24 @@ host_path_refs() {
 
 scope_allowed() {
   local row="$1"
-  local issue_scope
-  issue_scope=$(echo "$row" | jq -r '[.labels[].name | select(startswith("tag:")) | sub("^tag:";"") | select(. == "cross-device" or . == "device-local" or . == "vps-155" or . == "gateway-40" or . == "github-actions")] | .[0] // ""')
+  local tags issue_scope device_scope id
+  tags=$(echo "$row" | jq -r '.labels[].name | select(startswith("tag:")) | sub("^tag:";"")' 2>/dev/null || true)
+
+  # A machine scope outranks every other tag: work pinned to another machine
+  # must not be claimed even when the issue also says cross-device.
+  device_scope=$(printf '%s\n' "$tags" | grep -E '^device-[a-z0-9][a-z0-9-]*$' \
+    | grep -v '^device-local$' | head -1 || true)
+  if [[ -n "$device_scope" ]]; then
+    IFS=',' read -ra device_ids <<< "$TASK_DEVICE_IDS"
+    for id in "${device_ids[@]}"; do
+      if [[ "$(device_slug "$id")" == "${device_scope#device-}" ]]; then
+        return 0
+      fi
+    done
+    return 1
+  fi
+
+  issue_scope=$(printf '%s\n' "$tags" | grep -E '^(cross-device|device-local|vps-155|gateway-40|github-actions)$' | head -1 || true)
 
   if [[ -z "$issue_scope" || "$issue_scope" == "cross-device" ]]; then
     return 0
@@ -96,6 +125,58 @@ GHSTUB
   PATH="$tmp/bin:$PATH" bash "$0" --worker test-worker >/dev/null 2>&1 || true
   grep -q -- "issue edit 42 -R ons96/task-board --remove-label locked-by:test-worker" "$tmp/gh.log" \
     || { echo "FAIL: race loser left its lock label on the issue" >&2; exit 1; }
+
+  # Parked and machine-scoped issues must not be touched by the runner.
+  mkdir -p "$tmp/safety-bin"
+  cat > "$tmp/safety-bin/gh" <<'GHSTUB2'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_TMP/gh.log"
+case "$1 $2" in
+  "repo view") [[ "$3" == "ons96/exists" ]] && exit 0; exit 1 ;;
+  "issue list") cat "$GH_TMP/claim-issue.json"; exit 0 ;;
+  "issue view")
+    if [[ "$*" == *"--json labels"* ]]; then
+      if [ -f "$GH_TMP/lock.txt" ]; then cat "$GH_TMP/lock.txt"; else echo "locked-by:test-worker"; fi
+    else
+      cat "$GH_TMP/claim-issue.json"
+    fi
+    exit 0 ;;
+  *) exit 0 ;;
+esac
+GHSTUB2
+  chmod +x "$tmp/safety-bin/gh"
+  export GH_TMP="$tmp"
+  write_claim_issue() {
+    local number="$1"; shift
+    local labels='[{"name":"status:new"},{"name":"priority:P9"},{"name":"project:exists"},{"name":"tag:cross-device"}'
+    local extra
+    for extra in "$@"; do labels+=",{\"name\":\"$extra\"}"; done
+    labels+=']'
+    printf '[{"number":%s,"title":"t","labels":%s,"body":"fix it"}]' "$number" "$labels" > "$tmp/claim-issue.json"
+  }
+  run_claim() { PATH="$tmp/safety-bin:$tmp/bin:$PATH" bash "$0" --worker test-worker 2>/dev/null; }
+
+  : > "$tmp/gh.log"
+  write_claim_issue 50 "tag:human-blocker"
+  OUT=$(run_claim || true)
+  [ -z "$OUT" ] || { echo "FAIL: claimed a human-blocker task" >&2; exit 1; }
+  ! grep -q -- "--add-label locked-by:test-worker" "$tmp/gh.log" \
+    || { echo "FAIL: human-blocker issue was edited" >&2; exit 1; }
+
+  : > "$tmp/gh.log"
+  write_claim_issue 52 "status:needs-user"
+  OUT=$(run_claim || true)
+  [ -z "$OUT" ] || { echo "FAIL: claimed a status:needs-user task" >&2; exit 1; }
+
+  : > "$tmp/gh.log"
+  write_claim_issue 51 "tag:device-other-laptop"
+  OUT=$(TASK_DEVICE_IDS=this-laptop run_claim || true)
+  [ -z "$OUT" ] || { echo "FAIL: claimed a task pinned to another machine" >&2; exit 1; }
+  rm -f "$tmp/lock.txt"
+  OUT=$(TASK_DEVICE_IDS=other-laptop run_claim || true)
+  printf '%s' "$OUT" | grep -q '"number":51' \
+    || { echo "FAIL: matching machine could not claim device-scoped task" >&2; exit 1; }
+
   echo "claim-task self-test OK"
   exit 0
 fi
@@ -139,8 +220,9 @@ for prio_label in "${PRIORITY_ORDER[@]}"; do
     if ! scope_allowed "$row"; then
       continue
     fi
-    # Skip issues that already used up their retries or are blocked.
-    if echo "$row" | jq -e '[.labels[].name] | any(. == "retry-exhausted" or . == "status:blocked" or startswith("blocked-by:"))' >/dev/null; then
+    # Skip issues that already used up their retries, are parked for a person,
+    # or already carry another status/lock.
+    if echo "$row" | jq -e '[.labels[].name] | any(. == "retry-exhausted" or . == "status:blocked" or . == "status:needs-user" or . == "status:in_progress" or . == "status:done" or . == "tag:human-blocker" or startswith("blocked-by:") or startswith("locked-by:"))' >/dev/null; then
       continue
     fi
     ISSUE_NUM=$(echo "$row" | jq -r '.number')
