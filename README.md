@@ -53,7 +53,7 @@ gh repo delete ons96/task-board-runner --yes  # or archive it
 
 ## Scope filter
 
-Only issues with `tag:cross-device` OR `tag:github-actions` are claimable. `device-local`, `vps-155`, `gateway-40` are skipped — those need their specific hardware. Override per workflow run via `workflow_dispatch` inputs.
+Only issues with `tag:cross-device` OR `tag:github-actions` are claimable. `device-local`, `device-<machine>`, `vps-155`, `gateway-40` are skipped — those need their specific hardware. Issues carrying `tag:human-blocker`, `status:needs-user`, `status:blocked`, `retry-exhausted`, `blocked-by:*`, or an existing lock are never claimed. Override the allowed scopes per workflow run via `workflow_dispatch` inputs.
 
 ## Manual run
 
